@@ -1,0 +1,396 @@
+// ══════════════════════════════════════════════════════════════════
+// COMMON HELPERS (FIXED VERSION)
+// ══════════════════════════════════════════════════════════════════
+
+// Safe Project Getter
+function getProject(sno) {
+  return projects.find(
+    p => Number(p.sno) === Number(sno)
+  );
+}
+
+
+// ── PM COLORS (duplicates removed)
+const PM_COLORS = {
+  'Sourabh': {
+    bg: 'rgba(0,212,255,0.15)',
+    color: '#00d4ff'
+  },
+
+  'Harshit': {
+    bg: 'rgba(168,85,247,0.15)',
+    color: '#a855f7'
+  },
+
+  'Harsh Gaur': {
+    bg: 'rgba(255,107,53,0.15)',
+    color: '#ff6b35'
+  },
+
+  'Dipender': {
+    bg: 'rgba(255,179,71,0.15)',
+    color: '#ffb347'
+  },
+
+  'Sunil': {
+    bg: 'rgba(0,184,160,0.15)',
+    color: '#00b8a0'
+  }
+};
+
+
+// ── SAFE PM BADGE
+function pmBadge(pm) {
+
+  const normalized =
+    (pm || '')
+      .trim()
+      .toLowerCase()
+      .replace(/\b\w/g, c => c.toUpperCase());
+
+  const c =
+    PM_COLORS[normalized] ||
+    PM_COLORS['Harsh Gaur'];
+
+  return `
+    <span
+      class="pm-badge"
+      style="
+        background:${c.bg};
+        color:${c.color};
+      ">
+      ${pm}
+    </span>
+  `;
+}
+
+
+
+// ── SAFE FORMATTERS
+const fmt =
+  v =>
+    Number(v || 0) === 0
+      ? '—'
+      : Number(v).toFixed(2);
+
+const fmtN =
+  v =>
+    Number(v || 0).toFixed(2);
+
+
+
+// ── SAFE TEXT EDIT
+function makeEditableText(
+  projId,
+  field,
+  currentVal,
+  label
+) {
+
+  const display =
+    currentVal || '—';
+
+  return `
+  <span
+    class="editable-text"
+
+    onclick="
+      openTextModal(
+        ${projId},
+        '${field}',
+        '${label}',
+        '${(currentVal || '')
+          .replace(/'/g, "\\\\'")}
+      )
+    "
+
+    title="Click to edit: ${label}">
+
+    ${display}
+
+  </span>
+  `;
+}
+
+
+
+// ── SAFE SAVE
+function saveAllData() {
+
+  try {
+
+    localStorage.setItem(
+      'onepws_dispatch_v4',
+
+      JSON.stringify({
+        projects,
+        log: entryLog,
+        savedAt:
+          new Date().toISOString()
+      })
+    );
+
+    const el =
+      document.getElementById(
+        'saveStatus'
+      );
+
+    if (el) {
+
+      el.textContent =
+        '✓ SAVED ' +
+        new Date()
+          .toLocaleTimeString();
+
+      el.classList.add(
+        'show'
+      );
+
+      setTimeout(() => {
+
+        el.classList.remove(
+          'show'
+        );
+
+      }, 3000);
+
+    }
+
+  }
+
+  catch (e) {
+
+    alert(
+      'Save failed: ' +
+      e.message
+    );
+
+  }
+
+}
+
+
+
+// ── SAFE CUSTOM STATUS SAVE
+function saveCustomStatus(
+  label
+) {
+
+  const list =
+    getCustomStatuses();
+
+  const exists =
+    list.some(
+      x =>
+        x.label
+          .toUpperCase() ===
+        label
+          .toUpperCase()
+    );
+
+  if (!exists) {
+
+    const palette =
+      CUSTOM_PALETTE[
+        list.length %
+        CUSTOM_PALETTE.length
+      ];
+
+    list.push({
+
+      label,
+
+      ...palette
+
+    });
+
+    STATUS_COLORS[
+      label
+    ] = palette;
+
+    localStorage.setItem(
+
+      CUSTOM_STATUS_KEY,
+
+      JSON.stringify(
+        list
+      )
+
+    );
+
+  }
+
+}
+
+
+
+// ── SAFE SEARCH FILTER
+function renderMainTable() {
+
+  const search =
+    (
+      document
+        .getElementById(
+          'searchAll'
+        )
+        ?.value || ''
+    )
+      .toLowerCase();
+
+  const filterPM =
+    document
+      .getElementById(
+        'filterPM'
+      )
+      ?.value || '';
+
+  const filterSec =
+    document
+      .getElementById(
+        'filterSection'
+      )
+      ?.value || '';
+
+  const filterStatus =
+    document
+      .getElementById(
+        'filterStatus'
+      )
+      ?.value || '';
+
+
+
+  let filtered =
+    projects.filter(p => {
+
+      if (
+        !p.name ||
+        !p.name.trim()
+      )
+        return false;
+
+
+      const searchHit =
+
+        p.name
+          .toLowerCase()
+          .includes(search)
+
+        ||
+
+        (
+          p.pm || ''
+        )
+          .toLowerCase()
+          .includes(search)
+
+        ||
+
+        (
+          p.so_no || ''
+        )
+          .toLowerCase()
+          .includes(search);
+
+
+
+      if (
+        search &&
+        !searchHit
+      )
+        return false;
+
+      if (
+        filterPM &&
+        p.pm !== filterPM
+      )
+        return false;
+
+      if (
+        filterSec &&
+        p.section !== filterSec
+      )
+        return false;
+
+      if (
+        filterStatus === 'over'
+        &&
+        !(
+          p.billing_done >
+          p.po_value
+        )
+      )
+        return false;
+
+      if (
+        filterStatus === 'shortclose'
+        &&
+        !(
+          p.short_close > 0
+        )
+      )
+        return false;
+
+      if (
+        filterStatus === 'pending'
+        &&
+        !(
+          p.pending_billing >
+          0
+        )
+      )
+        return false;
+
+      if (
+        filterStatus === 'lvs'
+        &&
+        !p.is_lvs
+      )
+        return false;
+
+      return true;
+
+    });
+
+
+
+  // Continue existing render logic...
+}
+
+
+
+// ── SAFE FIELD UPDATE
+function setProjectField(
+  sno,
+  field,
+  value
+) {
+
+  const proj =
+    getProject(sno);
+
+  if (!proj)
+    return;
+
+  const old =
+    proj[field] || '';
+
+  proj[field] =
+    value;
+
+  if (
+    old !== value
+  ) {
+
+    logEntry(
+      proj.name,
+      field,
+      old,
+      value
+    );
+
+    autoSave();
+
+  }
+
+}
